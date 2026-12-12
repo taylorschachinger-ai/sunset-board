@@ -254,6 +254,63 @@
   .rs-diag-group > summary { padding: 8px 10px; cursor: pointer; list-style: none; font-size: 12px; }
   .rs-diag-group > summary::-webkit-details-marker { display: none; }
   #rs-diag-body { padding: 10px; background: #fffbeb; border-top: 1px dashed #b45309; overflow-x: auto; }
+  /* MAIN TAB BAR */
+  .main-tab-bar { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 12px; display: flex; gap: 0; }
+  .main-tab-btn { padding: 10px 18px; border: none; background: none; font-size: 13px; font-weight: 600; color: var(--text2); cursor: pointer; border-bottom: 3px solid transparent; margin-bottom: -1px; transition: color 0.15s, border-color 0.15s; }
+  .main-tab-btn.active { color: var(--teal); border-bottom-color: var(--teal); }
+  .main-tab-btn:hover:not(.active) { color: var(--text); }
+
+  /* FLOOR VIEW */
+  #floor-view { padding: 12px; max-width: 960px; margin: 0 auto; }
+  .floor-heading { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
+  .floor-booth { border: 2px solid var(--teal); border-radius: var(--radius); padding: 14px 16px; background: var(--surface); margin-bottom: 16px; }
+  .floor-booth.down { border-color: #E24B4A; }
+  .floor-booth-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--teal); margin-bottom: 6px; }
+  .floor-booth.down .floor-booth-title { color: #A32D2D; }
+  .floor-booth-name { font-size: 20px; font-weight: 700; color: var(--text); }
+  .floor-booth-down-msg { font-size: 16px; font-weight: 700; color: #A32D2D; }
+  .floor-chip { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
+  .floor-rack-chip { background: #EEE8FF; color: #4A2D9C; }
+  .floor-ondeck { font-size: 13px; color: var(--text2); margin-top: 6px; }
+  .floor-owner { font-size: 12px; color: var(--text3); margin-top: 4px; }
+  .floor-blocks { display: flex; gap: 12px; margin-bottom: 16px; }
+  .floor-block { flex: 1; min-width: 0; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .floor-block-head { padding: 10px 14px; border-bottom: 1px solid var(--border); background: var(--bg); }
+  .floor-block-title { font-size: 13px; font-weight: 700; color: var(--text); }
+  .floor-block-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .floor-progress { font-size: 11px; font-weight: 700; color: var(--teal); float: right; margin-top: -18px; }
+  .floor-tasks { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .floor-task { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); cursor: pointer; user-select: none; transition: background 0.1s; }
+  .floor-task:hover { background: #f5f5f3; }
+  .floor-task.done-task { opacity: 0.5; }
+  .floor-task-check { flex-shrink: 0; margin-top: 1px; accent-color: var(--teal); width: 16px; height: 16px; cursor: pointer; }
+  .floor-task-body { flex: 1; min-width: 0; }
+  .floor-task-line1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .floor-rack { font-size: 11px; font-weight: 700; color: var(--text2); }
+  .floor-step-chip { display: inline-block; padding: 1px 7px; border-radius: 20px; font-size: 10px; font-weight: 700; }
+  .floor-step-blast { background: var(--blast-bg); color: var(--blast-text); border: 1px solid var(--blast-border); }
+  .floor-step-prep  { background: var(--prep-bg);  color: var(--prep-text);  border: 1px solid var(--prep-border); }
+  .floor-step-coat  { background: var(--coat-bg);  color: var(--coat-text);  border: 1px solid var(--coat-border); }
+  .floor-step-take  { background: #FDE8E8; color: #8E2D2D; border: 1px solid #F7C1C1; }
+  .floor-step-other { background: var(--bg); color: var(--text2); border: 1px solid var(--border); }
+  .floor-task-customer { font-size: 12px; color: var(--text); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .floor-task-color { font-size: 11px; color: var(--text3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .floor-assignees { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+  .floor-assignee { display: inline-block; padding: 1px 7px; border-radius: 20px; background: #E6F1FB; color: #0C447C; font-size: 10px; font-weight: 600; }
+  .floor-crew-strip { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-bottom: 16px; }
+  .floor-crew-head { padding: 10px 14px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 700; color: var(--text); background: var(--bg); }
+  .floor-crew-rows { display: flex; flex-wrap: wrap; gap: 0; }
+  .floor-crew-row { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-bottom: 1px solid var(--border); border-right: 1px solid var(--border); min-width: 180px; flex: 1; }
+  .floor-crew-row:last-child { border-bottom: none; }
+  .floor-crew-row.coater { background: #E1F5EE; }
+  .floor-crew-name { font-size: 13px; font-weight: 700; color: var(--text); min-width: 70px; }
+  .floor-crew-task { font-size: 12px; color: var(--text2); flex: 1; }
+  .floor-empty { text-align: center; padding: 48px 24px; color: var(--text3); font-size: 14px; }
+  @media (max-width: 600px) {
+    .floor-blocks { flex-direction: column; }
+    .floor-crew-row { min-width: 140px; }
+  }
+
   @media screen { #print-root { display: none; } }
   @media print {
     html, body { background: #fff !important; }
@@ -301,6 +358,11 @@
       <button class="signout-btn" onclick="signOut()">Sign out</button>
       <button class="add-btn" onclick="openModal()">+ Add job</button>
     </div>
+  </div>
+
+  <div class="main-tab-bar">
+    <button class="main-tab-btn active" id="main-tab-schedule" onclick="setMainTab('schedule')">Schedule</button>
+    <button class="main-tab-btn" id="main-tab-floor" onclick="setMainTab('floor')">Floor</button>
   </div>
 
   <div class="view-bar">
@@ -363,7 +425,7 @@
         <span class="parking-empty-msg">No jobs ready for pickup yet</span>
       </div>
     </div>
-  </div>
+  <div id="floor-view" style="display:none;"></div>
 </div>
 
 <!-- LIGHTBOX -->
@@ -657,6 +719,8 @@ let db = null, weekOffset = 0, currentView = 5, currentDayOffset = 0;
 let jobs = {}, slotCounts = {}, editingId = null, selectedProcess = 'coat', dragId = null;
 let parkingOpen = true;
 let pickupOpen = true;
+let currentMainTab = 'schedule';
+let floorCrew = {}, floorPlan = null;
 let userRole = 'staff'; // 'admin' or 'staff'; default safe until role is loaded
 
 const FIREBASE_CONFIG = {
@@ -707,6 +771,8 @@ function initApp() {
   db.ref('.info/connected').on('value', snap => { document.getElementById('sync-dot').className = 'sync-dot ' + (snap.val() ? 'live' : 'error'); });
   db.ref('jobs').on('value', snap => { jobs = snap.val() || {}; render(); renderParking(); renderPickup(); });
   db.ref('slotCounts').on('value', snap => { slotCounts = snap.val() || {}; render(); });
+  db.ref('crew').on('value', snap => { floorCrew = snap.val() || {}; if (currentMainTab === 'floor') renderFloor(); });
+  db.ref('floorPlans/' + floorDateKey()).on('value', snap => { floorPlan = snap.val() || null; if (currentMainTab === 'floor') renderFloor(); });
   const today = new Date().getDay();
   // Sunday=0 → index 6, Mon=1 → 0, Sat=6 → 5
   currentDayOffset = today === 0 ? 6 : today - 1;
@@ -2041,6 +2107,152 @@ ${procSection('prep','Prep')}
 ${procSection('coat','Coat')}
 </div>`;
 }
+
+// ── FLOOR TAB ─────────────────────────────────────────────────────────────────
+
+function floorDateKey() {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function setMainTab(tab) {
+  currentMainTab = tab;
+  const schedEls = [
+    document.querySelector('.view-bar'),
+    document.querySelector('.board-wrap'),
+    ...document.querySelectorAll('.parking-section'),
+    document.querySelector('.legend')
+  ];
+  const floorEl = document.getElementById('floor-view');
+  if (tab === 'schedule') {
+    schedEls.forEach(el => { if (el) el.style.display = ''; });
+    if (floorEl) floorEl.style.display = 'none';
+  } else {
+    schedEls.forEach(el => { if (el) el.style.display = 'none'; });
+    if (floorEl) floorEl.style.display = '';
+    renderFloor();
+  }
+  document.getElementById('main-tab-schedule').classList.toggle('active', tab === 'schedule');
+  document.getElementById('main-tab-floor').classList.toggle('active', tab === 'floor');
+}
+
+function floorEsc(s) {
+  return String(s || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function renderFloor() {
+  const el = document.getElementById('floor-view');
+  if (!el) return;
+
+  const dateStr = (() => {
+    const d = new Date();
+    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  })();
+
+  if (!floorPlan || (!floorPlan.booth && !floorPlan.tasks)) {
+    el.innerHTML = `<div class="floor-heading">Floor Plan — ${floorEsc(dateStr)}</div>
+<div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>`;
+    return;
+  }
+
+  const booth = floorPlan.booth || {};
+  const amTime = floorPlan.amTime || '12:00';
+  const pmTime = floorPlan.pmTime || '4:30';
+  const tasks = floorPlan.tasks || {};
+
+  // Sort tasks by order
+  const taskList = Object.entries(tasks)
+    .map(([id, t]) => ({ id, ...t }))
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+  const amTasks = taskList.filter(t => t.block === 'am');
+  const pmTasks = taskList.filter(t => t.block === 'pm');
+
+  // Booth banner
+  const hasCoater = booth.coater && booth.coater.trim();
+  const boothHtml = `<div class="floor-booth${hasCoater ? '' : ' down'}">
+  <div class="floor-booth-title">${hasCoater ? 'Coating now' : 'Booth status'}</div>
+  ${hasCoater
+    ? `<div class="floor-booth-name">${floorEsc(booth.coater)}</div>`
+    : `<div class="floor-booth-down-msg">⚠ BOOTH DOWN — nobody coating</div>`}
+  ${booth.rack ? `<div style="margin-top:6px;"><span class="floor-chip floor-rack-chip">${floorEsc(booth.rack)}</span></div>` : ''}
+  ${booth.onDeck ? `<div class="floor-ondeck">On deck — ready to coat: <strong>${floorEsc(booth.onDeck)}</strong></div>` : ''}
+  ${booth.owner ? `<div class="floor-owner">Booth owner: ${floorEsc(booth.owner)}</div>` : ''}
+</div>`;
+
+  // Task row builder
+  function taskRowHtml(t) {
+    const stepClass = { blast:'floor-step-blast', prep:'floor-step-prep', coat:'floor-step-coat', take:'floor-step-take', other:'floor-step-other' }[t.step] || 'floor-step-other';
+    const stepLabel = { blast:'Blast', prep:'Prep', coat:'Coat', take:'Take down', other:'Other' }[t.step] || (t.step || 'Other');
+    const assigneeHtml = (t.assignees || []).map(a => `<span class="floor-assignee">${floorEsc(a)}</span>`).join('');
+    return `<div class="floor-task${t.done ? ' done-task' : ''}" onclick="floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
+  <input type="checkbox" class="floor-task-check" ${t.done ? 'checked' : ''} onclick="event.stopPropagation();floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
+  <div class="floor-task-body">
+    <div class="floor-task-line1">
+      ${t.rack ? `<span class="floor-rack">${floorEsc(t.rack)}</span>` : ''}
+      <span class="floor-step-chip ${stepClass}">${floorEsc(stepLabel)}</span>
+    </div>
+    ${t.customer ? `<div class="floor-task-customer">${floorEsc(t.customer)}</div>` : ''}
+    ${t.color ? `<div class="floor-task-color">${floorEsc(t.color)}</div>` : ''}
+    ${assigneeHtml ? `<div class="floor-assignees">${assigneeHtml}</div>` : ''}
+  </div>
+</div>`;
+  }
+
+  function blockHtml(title, subtext, list) {
+    const done = list.filter(t => t.done).length;
+    return `<div class="floor-block">
+  <div class="floor-block-head">
+    <div class="floor-block-title">${floorEsc(title)}</div>
+    <div class="floor-block-sub">${floorEsc(subtext)}</div>
+    <div class="floor-progress">${done} / ${list.length} done</div>
+  </div>
+  <div class="floor-tasks">
+    ${list.length ? list.map(taskRowHtml).join('') : '<div style="padding:12px;font-size:12px;color:var(--text3);">No tasks in this block</div>'}
+  </div>
+</div>`;
+  }
+
+  // Crew strip
+  const crewList = Object.entries(floorCrew)
+    .map(([k, c]) => ({ key: k, ...c }))
+    .sort((a, b) => (a.order ?? 999) - (b.order ?? 999));
+
+  const crewRowsHtml = crewList.map(c => {
+    const myTask = taskList.find(t => !t.done && (t.assignees || []).includes(c.name));
+    const taskDesc = myTask
+      ? (() => {
+          const lbl = { blast:'Blast', prep:'Prep', coat:'Coat', take:'Take down', other:'Other' }[myTask.step] || (myTask.step || '');
+          return `${lbl}${myTask.rack ? ' · ' + myTask.rack : ''}${myTask.customer ? ' · ' + myTask.customer : ''}`;
+        })()
+      : '—';
+    const isCoater = hasCoater && booth.coater === c.name;
+    return `<div class="floor-crew-row${isCoater ? ' coater' : ''}">
+  <div class="floor-crew-name">${floorEsc(c.name || c.key)}</div>
+  <div class="floor-crew-task">${floorEsc(taskDesc)}</div>
+</div>`;
+  }).join('');
+
+  el.innerHTML = `<div class="floor-heading">Floor Plan — ${floorEsc(dateStr)}</div>
+${boothHtml}
+<div class="floor-blocks">
+  ${blockHtml('BY LUNCH', 'Goal: rack in the oven by ' + amTime, amTasks)}
+  ${blockHtml('BEFORE CLOSE', 'Target ' + pmTime, pmTasks)}
+</div>
+${crewList.length ? `<div class="floor-crew-strip">
+  <div class="floor-crew-head">Who's on what right now</div>
+  <div class="floor-crew-rows">${crewRowsHtml}</div>
+</div>` : ''}`;
+}
+
+function floorToggleDone(taskId, currentDone) {
+  if (!db) return;
+  db.ref('floorPlans/' + floorDateKey() + '/tasks/' + taskId + '/done').set(!currentDone);
+}
+
+// ── END FLOOR TAB ──────────────────────────────────────────────────────────────
 
 window.addEventListener('load', () => {
   startAuth(FIREBASE_CONFIG);
