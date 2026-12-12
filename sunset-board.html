@@ -2437,7 +2437,7 @@ function renderFloor() {
     const assigneeHtml = (t.assignees || []).map(a => `<span class="floor-assignee">${floorEsc(a)}</span>`).join('');
     const delBtn = isAdmin ? `<button class="floor-task-del" onclick="event.stopPropagation();floorDeleteTask(${JSON.stringify(t.id)})" title="Delete">✕</button>` : '';
     const editBtn = isAdmin ? `<button class="floor-task-edit" onclick="event.stopPropagation();floorShowEditTask(${JSON.stringify(t.id)})" title="Edit">✎</button>` : '';
-    const dragAttrs = isAdmin ? ` draggable="true" data-id=${JSON.stringify(t.id)} data-block="${t.block}" ondragstart="floorTaskDragStart(event)" ondragover="floorTaskDragOver(event)" ondrop="floorTaskDrop(event)" ondragend="floorTaskDragEnd(event)"` : '';
+    const dragAttrs = isAdmin ? ` draggable="true" data-id=${JSON.stringify(t.id)} data-block="${t.block}" onmousedown="this.draggable=!event.target.closest('button,input,select,label,a')" ondragstart="floorTaskDragStart(event)" ondragover="floorTaskDragOver(event)" ondrop="floorTaskDrop(event)" ondragend="floorTaskDragEnd(event)"` : '';
     return `<div class="floor-task${t.done ? ' done-task' : ''}"${dragAttrs} onclick="floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
   <input type="checkbox" class="floor-task-check" ${t.done ? 'checked' : ''} onclick="event.stopPropagation();floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
   <div class="floor-task-body">
