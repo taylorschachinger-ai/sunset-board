@@ -335,11 +335,16 @@
   .floor-sched-header:hover { background: var(--bg); }
   .floor-sched-title { font-size: 13px; font-weight: 700; color: var(--text); }
   .floor-sched-chevron { font-size: 11px; color: var(--text3); }
-  .floor-sched-body { border-top: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
-  .floor-sched-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: var(--radius-sm); }
-  .floor-sched-row:hover { background: var(--bg); }
-  .floor-sched-label { font-size: 12px; color: var(--text2); }
-  .floor-sched-empty { font-size: 12px; color: var(--text3); padding: 4px 6px; }
+  .floor-sched-body { border-top: 1px solid var(--border); padding: 8px; }
+  .floor-sched-mini { display: flex; gap: 8px; }
+  .floor-sched-col { flex: 1; min-width: 0; }
+  .floor-sched-col-head { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 4px 6px; border-radius: var(--radius-sm); margin-bottom: 6px; text-align: center; }
+  .floor-sched-col-head.blast { background: var(--blast-bg); color: var(--blast-text); }
+  .floor-sched-col-head.prep  { background: var(--prep-bg);  color: var(--prep-text); }
+  .floor-sched-col-head.coat  { background: var(--coat-bg);  color: var(--coat-text); }
+  .floor-sched-col-cards { display: flex; flex-direction: column; gap: 6px; }
+  .floor-sched-col-empty { font-size: 12px; color: var(--text3); text-align: center; padding: 4px 0; }
+  @media (max-width: 600px) { .floor-sched-mini { flex-direction: column; } }
   .floor-cb-group { display: flex; flex-direction: column; gap: 4px; }
   .floor-cb-label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
   .floor-cb { accent-color: var(--teal); width: 15px; height: 15px; cursor: pointer; }
@@ -2349,21 +2354,16 @@ function renderFloor() {
 
   // ── schedule panel ──
   const dayJobs = floorDayJobs();
-  const schedRows = dayJobs.map(j => {
-    const procClass = { blast:'floor-step-blast', prep:'floor-step-prep', coat:'floor-step-coat' }[j.process] || 'floor-step-other';
-    const procLabel = { blast:'Blast', prep:'Prep', coat:'Coat' }[j.process] || (j.process || '');
-    const parts = [j.customer, j.color, j.rack].filter(Boolean);
-    return `<div class="floor-sched-row">
-  <span class="floor-step-chip ${procClass}">${floorEsc(procLabel)}</span>
-  <span class="floor-sched-label">${parts.map(floorEsc).join(' · ')}</span>
-</div>`;
-  }).join('');
   const schedPanel = `<div class="floor-sched-panel">
   <div class="floor-sched-header" onclick="floorToggleSched()">
     <span class="floor-sched-title">On the schedule today (${dayJobs.length})</span>
     <span class="floor-sched-chevron">${floorSchedOpen ? '▲' : '▼'}</span>
   </div>
-  ${floorSchedOpen ? `<div class="floor-sched-body">${dayJobs.length ? schedRows : '<div class="floor-sched-empty">Nothing scheduled</div>'}</div>` : ''}
+  ${floorSchedOpen ? `<div class="floor-sched-body"><div class="floor-sched-mini">
+    <div class="floor-sched-col"><div class="floor-sched-col-head blast">BLAST</div><div class="floor-sched-col-cards" id="floor-sched-col-blast"></div></div>
+    <div class="floor-sched-col"><div class="floor-sched-col-head prep">PREP</div><div class="floor-sched-col-cards" id="floor-sched-col-prep"></div></div>
+    <div class="floor-sched-col"><div class="floor-sched-col-head coat">COAT</div><div class="floor-sched-col-cards" id="floor-sched-col-coat"></div></div>
+  </div></div>` : ''}
 </div>`;
 
   // ── empty state ──
@@ -2385,6 +2385,7 @@ function renderFloor() {
   </div>
 </div>` : '';
     el.innerHTML = `${navBar}${schedPanel}<div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>${adminEmpty}`;
+    if (floorSchedOpen) floorPopulateSchedMini();
     return;
   }
 
@@ -2486,6 +2487,7 @@ ${crewList.length ? `<div class="floor-crew-strip">
   <div class="floor-crew-head">Who's on what right now</div>
   <div class="floor-crew-rows">${crewRowsHtml}</div>
 </div>` : ''}`;
+  if (floorSchedOpen) floorPopulateSchedMini();
 }
 
 function floorToggleDone(taskId, currentDone) {
@@ -2507,6 +2509,22 @@ function floorDayJobs() {
 function floorToggleSched() {
   floorSchedOpen = !floorSchedOpen;
   renderFloor();
+}
+
+function floorPopulateSchedMini() {
+  const dayJobs = floorDayJobs();
+  ['blast', 'prep', 'coat'].forEach(proc => {
+    const container = document.getElementById('floor-sched-col-' + proc);
+    if (!container) return;
+    const procJobs = dayJobs
+      .filter(j => j.process === proc)
+      .sort((a, b) => (a.slot ?? 0) - (b.slot ?? 0));
+    if (procJobs.length) {
+      procJobs.forEach(j => container.appendChild(makeCard(j.id, j)));
+    } else {
+      container.innerHTML = '<div class="floor-sched-col-empty">—</div>';
+    }
+  });
 }
 
 function floorPickFromSchedule(block) {
