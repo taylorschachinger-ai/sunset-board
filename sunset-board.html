@@ -330,6 +330,16 @@
   .floor-task-del:hover { color: #A32D2D; background: #FCEBEB; }
   .floor-time-edit { cursor: pointer; color: var(--teal); border-bottom: 1px dashed var(--teal); font-size: inherit; }
   .floor-time-edit:hover { color: var(--teal-dark); }
+  .floor-sched-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
+  .floor-sched-header { display: flex; align-items: center; justify-content: space-between; padding: 10px 14px; cursor: pointer; user-select: none; }
+  .floor-sched-header:hover { background: var(--bg); }
+  .floor-sched-title { font-size: 13px; font-weight: 700; color: var(--text); }
+  .floor-sched-chevron { font-size: 11px; color: var(--text3); }
+  .floor-sched-body { border-top: 1px solid var(--border); padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .floor-sched-row { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: var(--radius-sm); }
+  .floor-sched-row:hover { background: var(--bg); }
+  .floor-sched-label { font-size: 12px; color: var(--text2); }
+  .floor-sched-empty { font-size: 12px; color: var(--text3); padding: 4px 6px; }
   .floor-cb-group { display: flex; flex-direction: column; gap: 4px; }
   .floor-cb-label { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
   .floor-cb { accent-color: var(--teal); width: 15px; height: 15px; cursor: pointer; }
@@ -752,6 +762,7 @@ let currentMainTab = 'schedule';
 let floorDate = new Date(); floorDate.setHours(0,0,0,0);
 let floorCrew = {}, floorPlan = null;
 let floorPlanRef = null, floorPlanCb = null, floorSubbedKey = null;
+let floorSchedOpen = false;
 let userRole = 'staff'; // 'admin' or 'staff'; default safe until role is loaded
 
 const FIREBASE_CONFIG = {
@@ -2255,7 +2266,17 @@ function floorShowAddTask(block) {
   const div = document.createElement('div');
   div.id = formId;
   div.className = 'floor-edit-form';
-  div.innerHTML = `
+  const schedJobs = floorDayJobs();
+  const schedOptHtml = `<option value="">— manual entry —</option>` + schedJobs.map(j => {
+    const procLabel = { blast:'Blast', prep:'Prep', coat:'Coat' }[j.process] || (j.process || '');
+    const parts = [procLabel, j.customer, j.color, j.rack].filter(Boolean);
+    return `<option value="${floorEsc(j.id)}" data-step="${floorEsc(j.process||'')}" data-rack="${floorEsc(j.rack||'')}" data-customer="${floorEsc(j.customer||'')}" data-color="${floorEsc(j.color||'')}">${parts.map(floorEsc).join(' · ')}</option>`;
+  }).join('');
+  const schedRow = schedJobs.length
+    ? `<div class="floor-edit-row"><label class="floor-edit-label">From schedule</label><select id="fat-sched-${block}" class="floor-edit-input" onchange="floorPickFromSchedule('${block}')">${schedOptHtml}</select></div>`
+    : '';
+
+  div.innerHTML = `${schedRow}
   <div class="floor-edit-row"><label class="floor-edit-label">Step</label><select id="fat-step-${block}" class="floor-edit-input" onchange="floorRebuildAssignees('${block}')">${stepOpts}</select></div>
   <div class="floor-edit-row"><label class="floor-edit-label">Rack</label><input id="fat-rack-${block}" class="floor-edit-input" type="text" placeholder="e.g. Rack 4"></div>
   <div class="floor-edit-row"><label class="floor-edit-label">Customer</label><input id="fat-customer-${block}" class="floor-edit-input" type="text"></div>
@@ -2326,6 +2347,25 @@ function renderFloor() {
   <button class="floor-nav-today" onclick="floorToday()">Today</button>
 </div>`;
 
+  // ── schedule panel ──
+  const dayJobs = floorDayJobs();
+  const schedRows = dayJobs.map(j => {
+    const procClass = { blast:'floor-step-blast', prep:'floor-step-prep', coat:'floor-step-coat' }[j.process] || 'floor-step-other';
+    const procLabel = { blast:'Blast', prep:'Prep', coat:'Coat' }[j.process] || (j.process || '');
+    const parts = [j.customer, j.color, j.rack].filter(Boolean);
+    return `<div class="floor-sched-row">
+  <span class="floor-step-chip ${procClass}">${floorEsc(procLabel)}</span>
+  <span class="floor-sched-label">${parts.map(floorEsc).join(' · ')}</span>
+</div>`;
+  }).join('');
+  const schedPanel = `<div class="floor-sched-panel">
+  <div class="floor-sched-header" onclick="floorToggleSched()">
+    <span class="floor-sched-title">On the schedule today (${dayJobs.length})</span>
+    <span class="floor-sched-chevron">${floorSchedOpen ? '▲' : '▼'}</span>
+  </div>
+  ${floorSchedOpen ? `<div class="floor-sched-body">${dayJobs.length ? schedRows : '<div class="floor-sched-empty">Nothing scheduled</div>'}</div>` : ''}
+</div>`;
+
   // ── empty state ──
   if (!floorPlan || (!floorPlan.booth && !floorPlan.tasks)) {
     const adminEmpty = isAdmin ? `
@@ -2344,7 +2384,7 @@ function renderFloor() {
     </div>
   </div>
 </div>` : '';
-    el.innerHTML = `${navBar}<div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>${adminEmpty}`;
+    el.innerHTML = `${navBar}${schedPanel}<div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>${adminEmpty}`;
     return;
   }
 
@@ -2436,6 +2476,7 @@ function renderFloor() {
   }).join('');
 
   el.innerHTML = `${navBar}
+${schedPanel}
 ${boothHtml}
 <div class="floor-blocks">
   ${blockHtml('BY LUNCH', 'amTime', amTime, 'am', amTasks)}
@@ -2450,6 +2491,37 @@ ${crewList.length ? `<div class="floor-crew-strip">
 function floorToggleDone(taskId, currentDone) {
   if (!db) return;
   db.ref('floorPlans/' + floorDateKey() + '/tasks/' + taskId + '/done').set(!currentDone);
+}
+
+function floorDayJobs() {
+  const d = new Date(floorDate);
+  const jsDay = d.getDay();
+  const dayIdx = jsDay === 0 ? 6 : jsDay - 1;
+  const mon = new Date(d); mon.setDate(d.getDate() - dayIdx); mon.setHours(0,0,0,0);
+  const wk = mon.toISOString().slice(0,10);
+  return Object.entries(jobs || {})
+    .filter(([id,j]) => j && !j.unscheduled && j.week === wk && j.day === dayIdx)
+    .map(([id,j]) => ({ id, ...j }));
+}
+
+function floorToggleSched() {
+  floorSchedOpen = !floorSchedOpen;
+  renderFloor();
+}
+
+function floorPickFromSchedule(block) {
+  const sel = document.getElementById('fat-sched-' + block);
+  if (!sel) return;
+  const opt = sel.options[sel.selectedIndex];
+  if (!opt || !opt.value) return;
+  const ds = opt.dataset;
+  const stepEl = document.getElementById('fat-step-' + block);
+  const validSteps = ['blast','prep','coat','take','other'];
+  if (ds.step && validSteps.includes(ds.step)) stepEl.value = ds.step;
+  document.getElementById('fat-rack-' + block).value = ds.rack || '';
+  document.getElementById('fat-customer-' + block).value = ds.customer || '';
+  document.getElementById('fat-color-' + block).value = ds.color || '';
+  floorRebuildAssignees(block);
 }
 
 // ── END FLOOR TAB ──────────────────────────────────────────────────────────────
