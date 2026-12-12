@@ -334,6 +334,8 @@
   .floor-add-task-btn:hover { background: #f0faf6; }
   .floor-task-del { flex-shrink: 0; padding: 2px 6px; border: none; background: none; color: var(--text3); font-size: 12px; cursor: pointer; border-radius: var(--radius-sm); align-self: flex-start; }
   .floor-task-del:hover { color: #A32D2D; background: #FCEBEB; }
+  .floor-task-edit { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 12px; padding: 0 4px; flex-shrink: 0; align-self: flex-start; }
+  .floor-task-edit:hover { color: var(--teal); }
   .floor-start-btn { flex-shrink: 0; padding: 2px 8px; border: 1px solid var(--teal); background: none; color: var(--teal); font-size: 11px; font-weight: 700; cursor: pointer; border-radius: var(--radius-sm); align-self: flex-start; }
   .floor-start-btn:hover { background: #f0faf6; }
   .floor-in-progress { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--teal); align-self: flex-start; }
@@ -832,7 +834,7 @@ function initApp() {
   db.ref('slotCounts').on('value', snap => { slotCounts = snap.val() || {}; render(); });
   db.ref('crew').on('value', snap => { floorCrew = snap.val() || {}; ensureCrewSeed(); if (currentMainTab === 'floor') renderFloor(); });
   floorRefresh();
-  setInterval(floorTick, 30000);
+  setInterval(floorTick, 1000);
   const today = new Date().getDay();
   // Sunday=0 → index 6, Mon=1 → 0, Sat=6 → 5
   currentDayOffset = today === 0 ? 6 : today - 1;
@@ -2434,6 +2436,7 @@ function renderFloor() {
     const stepLabel = { blast:'Blast', prep:'Prep', coat:'Coat', take:'Take down', other:'Other' }[t.step] || (t.step || 'Other');
     const assigneeHtml = (t.assignees || []).map(a => `<span class="floor-assignee">${floorEsc(a)}</span>`).join('');
     const delBtn = isAdmin ? `<button class="floor-task-del" onclick="event.stopPropagation();floorDeleteTask(${JSON.stringify(t.id)})" title="Delete">✕</button>` : '';
+    const editBtn = isAdmin ? `<button class="floor-task-edit" onclick="event.stopPropagation();floorShowEditTask(${JSON.stringify(t.id)})" title="Edit">✎</button>` : '';
     const dragAttrs = isAdmin ? ` draggable="true" data-id=${JSON.stringify(t.id)} data-block="${t.block}" ondragstart="floorTaskDragStart(event)" ondragover="floorTaskDragOver(event)" ondrop="floorTaskDrop(event)" ondragend="floorTaskDragEnd(event)"` : '';
     return `<div class="floor-task${t.done ? ' done-task' : ''}"${dragAttrs} onclick="floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
   <input type="checkbox" class="floor-task-check" ${t.done ? 'checked' : ''} onclick="event.stopPropagation();floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
@@ -2442,7 +2445,7 @@ function renderFloor() {
       ${t.rack ? `<span class="floor-rack">${floorEsc(t.rack)}</span>` : ''}
       <span class="floor-step-chip ${stepClass}">${floorEsc(stepLabel)}</span>
       ${(t.started && !t.done && t.startedAt) ? `<span class="floor-timer" data-started="${t.startedAt}"></span>` : ''}
-      ${(t.done && t.startedAt && t.completedAt) ? `<span class="floor-timer-done">⏱ ${floorFmtDur(t.completedAt - t.startedAt)}</span>` : ''}
+      ${(t.done && t.startedAt && t.completedAt) ? `<span class="floor-timer-done">⏱ ${floorFmtClock(t.completedAt - t.startedAt)}</span>` : ''}
     </div>
     ${t.customer ? `<div class="floor-task-customer">${floorEsc(t.customer)}</div>` : ''}
     ${t.color ? `<div class="floor-task-color">${floorEsc(t.color)}</div>` : ''}
@@ -2450,6 +2453,7 @@ function renderFloor() {
   </div>
   ${!t.started && !t.done ? `<button class="floor-start-btn" onclick="event.stopPropagation();floorStartTask(${JSON.stringify(t.id)})">▶ Start</button>` : ''}
   ${t.started && !t.done ? `<span class="floor-in-progress">${t.step === 'coat' ? '● In booth' : '● In progress'}</span>` : ''}
+  ${editBtn}
   ${delBtn}
 </div>`;
   }
@@ -2524,12 +2528,55 @@ function floorStartTask(taskId) {
 }
 
 function floorFmtDur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
+function floorFmtClock(ms) { const s = Math.max(0, Math.floor(ms / 1000)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60; return h > 0 ? `${h}:${String(m).padStart(2,'0')}:${String(sec).padStart(2,'0')}` : `${m}:${String(sec).padStart(2,'0')}`; }
 
 function floorTick() {
   document.querySelectorAll('.floor-timer[data-started]').forEach(el => {
     const s = +el.dataset.started;
-    if (s) el.textContent = '⏱ ' + floorFmtDur(Date.now() - s);
+    if (s) el.textContent = '⏱ ' + floorFmtClock(Date.now() - s);
   });
+}
+
+function floorAssigneeCbs(step, current) {
+  const crewList = Object.values(floorCrew).sort((a, b) => (a.order || 99) - (b.order || 99));
+  const capMap = { blast:'blast', prep:'prep', coat:'coat', take:'take' };
+  const cap = capMap[step];
+  let names = (cap ? crewList.filter(c => c[cap]) : crewList).map(c => c.name);
+  (current || []).forEach(n => { if (!names.includes(n)) names.push(n); });
+  return names.map(n => `<label class="floor-cb-label"><input type="checkbox" class="floor-cb" value="${floorEsc(n)}" ${(current || []).includes(n) ? 'checked' : ''}> ${floorEsc(n)}</label>`).join('');
+}
+
+function floorShowEditTask(taskId) {
+  const taskEl = document.querySelector('.floor-task[data-id="' + taskId + '"]'); if (!taskEl) return;
+  const ex = document.getElementById('floor-edit-task-' + taskId); if (ex) { ex.remove(); return; }
+  const t = (floorPlan && floorPlan.tasks && floorPlan.tasks[taskId]) || {};
+  const steps = [['blast','Blast'],['prep','Prep'],['coat','Coat'],['take','Take down'],['other','Other']];
+  const stepOpts = steps.map(([v, l]) => `<option value="${v}" ${t.step === v ? 'selected' : ''}>${l}</option>`).join('');
+  const div = document.createElement('div'); div.id = 'floor-edit-task-' + taskId; div.className = 'floor-edit-form';
+  div.innerHTML = `
+  <div class="floor-edit-row"><label class="floor-edit-label">Step</label><select id="fet-step-${taskId}" class="floor-edit-input" onchange="floorRebuildEditAssignees('${taskId}')">${stepOpts}</select></div>
+  <div class="floor-edit-row"><label class="floor-edit-label">Rack</label><input id="fet-rack-${taskId}" class="floor-edit-input" type="text" value="${floorEsc(t.rack || '')}"></div>
+  <div class="floor-edit-row"><label class="floor-edit-label">Customer</label><input id="fet-customer-${taskId}" class="floor-edit-input" type="text" value="${floorEsc(t.customer || '')}"></div>
+  <div class="floor-edit-row"><label class="floor-edit-label">Color</label><input id="fet-color-${taskId}" class="floor-edit-input" type="text" value="${floorEsc(t.color || '')}"></div>
+  <div class="floor-edit-row"><label class="floor-edit-label">Assignees</label><div id="fet-assignees-${taskId}" class="floor-cb-group">${floorAssigneeCbs(t.step, t.assignees || [])}</div></div>
+  <div class="floor-edit-actions"><button class="floor-edit-btn-save" onclick="floorSaveEditTask('${taskId}')">Save</button><button class="floor-edit-btn-cancel" onclick="document.getElementById('floor-edit-task-${taskId}').remove()">Cancel</button></div>`;
+  taskEl.insertAdjacentElement('afterend', div);
+}
+
+function floorRebuildEditAssignees(taskId) {
+  const cur = [...document.querySelectorAll('#fet-assignees-' + taskId + ' .floor-cb:checked')].map(cb => cb.value);
+  const step = document.getElementById('fet-step-' + taskId).value;
+  document.getElementById('fet-assignees-' + taskId).innerHTML = floorAssigneeCbs(step, cur);
+}
+
+function floorSaveEditTask(taskId) {
+  if (!db) return;
+  const step = document.getElementById('fet-step-' + taskId).value;
+  const rack = document.getElementById('fet-rack-' + taskId).value.trim();
+  const customer = document.getElementById('fet-customer-' + taskId).value.trim();
+  const color = document.getElementById('fet-color-' + taskId).value.trim();
+  const assignees = [...document.querySelectorAll('#fet-assignees-' + taskId + ' .floor-cb:checked')].map(cb => cb.value);
+  db.ref('floorPlans/' + floorDateKey() + '/tasks/' + taskId).update({ step, rack, customer, color, assignees });
 }
 
 function floorDayJobs() {
