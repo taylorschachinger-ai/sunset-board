@@ -306,6 +306,12 @@
   .floor-crew-name { font-size: 13px; font-weight: 700; color: var(--text); min-width: 70px; }
   .floor-crew-task { font-size: 12px; color: var(--text2); flex: 1; }
   .floor-empty { text-align: center; padding: 48px 24px; color: var(--text3); font-size: 14px; }
+  .floor-nav { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
+  .floor-nav-btn { width: 30px; height: 30px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 18px; color: var(--text2); flex-shrink: 0; }
+  .floor-nav-btn:hover { border-color: var(--teal); color: var(--teal); }
+  .floor-nav-label { font-size: 14px; font-weight: 700; color: var(--text); min-width: 110px; text-align: center; }
+  .floor-nav-today { padding: 5px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: 12px; cursor: pointer; color: var(--text2); }
+  .floor-nav-today:hover { border-color: var(--teal); color: var(--teal); }
   @media (max-width: 600px) {
     .floor-blocks { flex-direction: column; }
     .floor-crew-row { min-width: 140px; }
@@ -721,7 +727,9 @@ let jobs = {}, slotCounts = {}, editingId = null, selectedProcess = 'coat', drag
 let parkingOpen = true;
 let pickupOpen = true;
 let currentMainTab = 'schedule';
+let floorDate = new Date(); floorDate.setHours(0,0,0,0);
 let floorCrew = {}, floorPlan = null;
+let floorPlanRef = null, floorPlanCb = null, floorSubbedKey = null;
 let userRole = 'staff'; // 'admin' or 'staff'; default safe until role is loaded
 
 const FIREBASE_CONFIG = {
@@ -773,7 +781,7 @@ function initApp() {
   db.ref('jobs').on('value', snap => { jobs = snap.val() || {}; render(); renderParking(); renderPickup(); });
   db.ref('slotCounts').on('value', snap => { slotCounts = snap.val() || {}; render(); });
   db.ref('crew').on('value', snap => { floorCrew = snap.val() || {}; if (currentMainTab === 'floor') renderFloor(); });
-  db.ref('floorPlans/' + floorDateKey()).on('value', snap => { floorPlan = snap.val() || null; if (currentMainTab === 'floor') renderFloor(); });
+  floorRefresh();
   const today = new Date().getDay();
   // Sunday=0 → index 6, Mon=1 → 0, Sat=6 → 5
   currentDayOffset = today === 0 ? 6 : today - 1;
@@ -2112,12 +2120,24 @@ ${procSection('coat','Coat')}
 // ── FLOOR TAB ─────────────────────────────────────────────────────────────────
 
 function floorDateKey() {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
+  return floorDate.toISOString().slice(0, 10);
 }
+
+function floorRefresh() {
+  if (!db) return;
+  const key = floorDateKey();
+  if (key !== floorSubbedKey) {
+    if (floorPlanRef && floorPlanCb) floorPlanRef.off('value', floorPlanCb);
+    floorSubbedKey = key;
+    floorPlanRef = db.ref('floorPlans/' + key);
+    floorPlanCb = floorPlanRef.on('value', snap => { floorPlan = snap.val() || null; if (currentMainTab === 'floor') renderFloor(); });
+  }
+  if (currentMainTab === 'floor') renderFloor();
+}
+
+function floorPrevDay() { floorDate.setDate(floorDate.getDate() - 1); floorRefresh(); }
+function floorNextDay() { floorDate.setDate(floorDate.getDate() + 1); floorRefresh(); }
+function floorToday() { floorDate = new Date(); floorDate.setHours(0,0,0,0); floorRefresh(); }
 
 function setMainTab(tab) {
   currentMainTab = tab;
@@ -2134,7 +2154,7 @@ function setMainTab(tab) {
   } else {
     schedEls.forEach(el => { if (el) el.style.display = 'none'; });
     if (floorEl) floorEl.style.display = '';
-    renderFloor();
+    floorRefresh();
   }
   document.getElementById('main-tab-schedule').classList.toggle('active', tab === 'schedule');
   document.getElementById('main-tab-floor').classList.toggle('active', tab === 'floor');
@@ -2148,14 +2168,16 @@ function renderFloor() {
   const el = document.getElementById('floor-view');
   if (!el) return;
 
-  const dateStr = (() => {
-    const d = new Date();
-    return d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
-  })();
+  const dateStr = floorDate.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  const navBar = `<div class="floor-nav">
+  <button class="floor-nav-btn" onclick="floorPrevDay()">&#8249;</button>
+  <span class="floor-nav-label">${floorEsc(dateStr)}</span>
+  <button class="floor-nav-btn" onclick="floorNextDay()">&#8250;</button>
+  <button class="floor-nav-today" onclick="floorToday()">Today</button>
+</div>`;
 
   if (!floorPlan || (!floorPlan.booth && !floorPlan.tasks)) {
-    el.innerHTML = `<div class="floor-heading">Floor Plan — ${floorEsc(dateStr)}</div>
-<div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>`;
+    el.innerHTML = `${navBar}<div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>`;
     return;
   }
 
@@ -2236,7 +2258,7 @@ function renderFloor() {
 </div>`;
   }).join('');
 
-  el.innerHTML = `<div class="floor-heading">Floor Plan — ${floorEsc(dateStr)}</div>
+  el.innerHTML = `${navBar}
 ${boothHtml}
 <div class="floor-blocks">
   ${blockHtml('BY LUNCH', 'Goal: rack in the oven by ' + amTime, amTasks)}
