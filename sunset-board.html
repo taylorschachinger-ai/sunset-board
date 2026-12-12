@@ -2435,11 +2435,11 @@ function renderFloor() {
     const stepClass = { blast:'floor-step-blast', prep:'floor-step-prep', coat:'floor-step-coat', take:'floor-step-take', other:'floor-step-other' }[t.step] || 'floor-step-other';
     const stepLabel = { blast:'Blast', prep:'Prep', coat:'Coat', take:'Take down', other:'Other' }[t.step] || (t.step || 'Other');
     const assigneeHtml = (t.assignees || []).map(a => `<span class="floor-assignee">${floorEsc(a)}</span>`).join('');
-    const delBtn = isAdmin ? `<button class="floor-task-del" onclick="event.stopPropagation();floorDeleteTask(${JSON.stringify(t.id)})" title="Delete">✕</button>` : '';
-    const editBtn = isAdmin ? `<button class="floor-task-edit" onclick="event.stopPropagation();floorShowEditTask(${JSON.stringify(t.id)})" title="Edit">✎</button>` : '';
+    const delBtn = isAdmin ? `<button class="floor-task-del" onclick="event.stopPropagation();floorDeleteTask('${t.id}')" title="Delete">✕</button>` : '';
+    const editBtn = isAdmin ? `<button class="floor-task-edit" onclick="event.stopPropagation();floorShowEditTask('${t.id}')" title="Edit">✎</button>` : '';
     const dragAttrs = isAdmin ? ` draggable="true" data-id=${JSON.stringify(t.id)} data-block="${t.block}" onmousedown="this.draggable=!event.target.closest('button,input,select,label,a')" ondragstart="floorTaskDragStart(event)" ondragover="floorTaskDragOver(event)" ondrop="floorTaskDrop(event)" ondragend="floorTaskDragEnd(event)"` : '';
-    return `<div class="floor-task${t.done ? ' done-task' : ''}"${dragAttrs} onclick="floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
-  <input type="checkbox" class="floor-task-check" ${t.done ? 'checked' : ''} onclick="event.stopPropagation();floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
+    return `<div class="floor-task${t.done ? ' done-task' : ''}"${dragAttrs} onclick="floorToggleDone('${t.id}',${!!t.done})">
+  <input type="checkbox" class="floor-task-check" ${t.done ? 'checked' : ''} onclick="event.stopPropagation();floorToggleDone('${t.id}',${!!t.done})">
   <div class="floor-task-body">
     <div class="floor-task-line1">
       ${t.rack ? `<span class="floor-rack">${floorEsc(t.rack)}</span>` : ''}
@@ -2451,7 +2451,7 @@ function renderFloor() {
     ${t.color ? `<div class="floor-task-color">${floorEsc(t.color)}</div>` : ''}
     ${assigneeHtml ? `<div class="floor-assignees">${assigneeHtml}</div>` : ''}
   </div>
-  ${!t.started && !t.done ? `<button class="floor-start-btn" onclick="event.stopPropagation();floorStartTask(${JSON.stringify(t.id)})">▶ Start</button>` : ''}
+  ${!t.started && !t.done ? `<button class="floor-start-btn" onclick="event.stopPropagation();floorStartTask('${t.id}')">▶ Start</button>` : ''}
   ${t.started && !t.done ? `<span class="floor-in-progress">${t.step === 'coat' ? '● In booth' : '● In progress'}</span>` : ''}
   ${editBtn}
   ${delBtn}
