@@ -334,6 +334,11 @@
   .floor-add-task-btn:hover { background: #f0faf6; }
   .floor-task-del { flex-shrink: 0; padding: 2px 6px; border: none; background: none; color: var(--text3); font-size: 12px; cursor: pointer; border-radius: var(--radius-sm); align-self: flex-start; }
   .floor-task-del:hover { color: #A32D2D; background: #FCEBEB; }
+  .floor-start-btn { flex-shrink: 0; padding: 2px 8px; border: 1px solid var(--teal); background: none; color: var(--teal); font-size: 11px; font-weight: 700; cursor: pointer; border-radius: var(--radius-sm); align-self: flex-start; }
+  .floor-start-btn:hover { background: #f0faf6; }
+  .floor-in-progress { flex-shrink: 0; font-size: 11px; font-weight: 700; color: var(--teal); align-self: flex-start; }
+  .floor-timer { font-size: 11px; font-weight: 700; color: var(--teal); }
+  .floor-timer-done { font-size: 11px; font-weight: 600; color: var(--text3); }
   .floor-time-edit { cursor: pointer; color: var(--teal); border-bottom: 1px dashed var(--teal); font-size: inherit; }
   .floor-time-edit:hover { color: var(--teal-dark); }
   .floor-sched-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; }
@@ -827,6 +832,7 @@ function initApp() {
   db.ref('slotCounts').on('value', snap => { slotCounts = snap.val() || {}; render(); });
   db.ref('crew').on('value', snap => { floorCrew = snap.val() || {}; ensureCrewSeed(); if (currentMainTab === 'floor') renderFloor(); });
   floorRefresh();
+  setInterval(floorTick, 30000);
   const today = new Date().getDay();
   // Sunday=0 → index 6, Mon=1 → 0, Sat=6 → 5
   currentDayOffset = today === 0 ? 6 : today - 1;
@@ -2393,6 +2399,7 @@ function renderFloor() {
 </div>` : '';
     el.innerHTML = `${navBar}<div class="floor-main"><div class="floor-left">${schedPanel}</div><div class="floor-right"><div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>${adminEmpty}</div></div>`;
     if (floorSchedOpen) floorPopulateSchedMini();
+    floorTick();
     return;
   }
 
@@ -2434,11 +2441,15 @@ function renderFloor() {
     <div class="floor-task-line1">
       ${t.rack ? `<span class="floor-rack">${floorEsc(t.rack)}</span>` : ''}
       <span class="floor-step-chip ${stepClass}">${floorEsc(stepLabel)}</span>
+      ${(t.started && !t.done && t.startedAt) ? `<span class="floor-timer" data-started="${t.startedAt}"></span>` : ''}
+      ${(t.done && t.startedAt && t.completedAt) ? `<span class="floor-timer-done">⏱ ${floorFmtDur(t.completedAt - t.startedAt)}</span>` : ''}
     </div>
     ${t.customer ? `<div class="floor-task-customer">${floorEsc(t.customer)}</div>` : ''}
     ${t.color ? `<div class="floor-task-color">${floorEsc(t.color)}</div>` : ''}
     ${assigneeHtml ? `<div class="floor-assignees">${assigneeHtml}</div>` : ''}
   </div>
+  ${!t.started && !t.done ? `<button class="floor-start-btn" onclick="event.stopPropagation();floorStartTask(${JSON.stringify(t.id)})">▶ Start</button>` : ''}
+  ${t.started && !t.done ? `<span class="floor-in-progress">${t.step === 'coat' ? '● In booth' : '● In progress'}</span>` : ''}
   ${delBtn}
 </div>`;
   }
@@ -2486,11 +2497,39 @@ function renderFloor() {
 
   el.innerHTML = `${navBar}<div class="floor-main"><div class="floor-left">${schedPanel}</div><div class="floor-right">${boothHtml}<div class="floor-blocks">${blockHtml('BY LUNCH','amTime',amTime,'am',amTasks)}${blockHtml('BEFORE CLOSE','pmTime',pmTime,'pm',pmTasks)}</div>${crewList.length ? `<div class="floor-crew-strip"><div class="floor-crew-head">Who's on what right now</div><div class="floor-crew-rows">${crewRowsHtml}</div></div>` : ''}</div></div>`;
   if (floorSchedOpen) floorPopulateSchedMini();
+  floorTick();
 }
 
 function floorToggleDone(taskId, currentDone) {
   if (!db) return;
-  db.ref('floorPlans/' + floorDateKey() + '/tasks/' + taskId + '/done').set(!currentDone);
+  const newDone = !currentDone;
+  const updates = {};
+  updates[taskId + '/done'] = newDone;
+  updates[taskId + '/completedAt'] = newDone ? Date.now() : null;
+  db.ref('floorPlans/' + floorDateKey() + '/tasks').update(updates);
+}
+
+function floorStartTask(taskId) {
+  if (!db) return;
+  const tasks = (floorPlan && floorPlan.tasks) || {};
+  const t = tasks[taskId] || {};
+  const key = floorDateKey();
+  const updates = {};
+  updates[taskId + '/started'] = true;
+  if (!t.startedAt) updates[taskId + '/startedAt'] = Date.now();
+  if (t.step === 'coat') {
+    Object.entries(tasks).forEach(([id, x]) => { if (x.step === 'coat' && id !== taskId) updates[id + '/started'] = false; });
+  }
+  db.ref('floorPlans/' + key + '/tasks').update(updates);
+}
+
+function floorFmtDur(ms) { const m = Math.max(0, Math.round(ms / 60000)); return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h ' + (m % 60) + 'm'; }
+
+function floorTick() {
+  document.querySelectorAll('.floor-timer[data-started]').forEach(el => {
+    const s = +el.dataset.started;
+    if (s) el.textContent = '⏱ ' + floorFmtDur(Date.now() - s);
+  });
 }
 
 function floorDayJobs() {
