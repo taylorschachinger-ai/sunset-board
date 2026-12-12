@@ -261,7 +261,11 @@
   .main-tab-btn:hover:not(.active) { color: var(--text); }
 
   /* FLOOR VIEW */
-  #floor-view { padding: 12px; max-width: 960px; margin: 0 auto; }
+  #floor-view { padding: 12px; max-width: 1280px; margin: 0 auto; }
+  .floor-main { display: flex; gap: 12px; align-items: flex-start; }
+  .floor-left { flex: 0 0 40%; max-width: 40%; position: sticky; top: 8px; }
+  .floor-right { flex: 1; min-width: 0; }
+  @media (max-width: 900px) { .floor-main { flex-direction: column; } .floor-left { position: static; flex: none; max-width: 100%; width: 100%; } }
   .floor-heading { font-size: 18px; font-weight: 700; color: var(--text); margin-bottom: 12px; }
   .floor-booth { border: 2px solid var(--teal); border-radius: var(--radius); padding: 14px 16px; background: var(--surface); margin-bottom: 16px; }
   .floor-booth.down { border-color: #E24B4A; }
@@ -283,6 +287,8 @@
   .floor-task { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); cursor: pointer; user-select: none; transition: background 0.1s; }
   .floor-task:hover { background: #f5f5f3; }
   .floor-task.done-task { opacity: 0.5; }
+  .floor-task[draggable="true"] { cursor: grab; }
+  .floor-task.floor-dragging { opacity: 0.5; }
   .floor-task-check { flex-shrink: 0; margin-top: 1px; accent-color: var(--teal); width: 16px; height: 16px; cursor: pointer; }
   .floor-task-body { flex: 1; min-width: 0; }
   .floor-task-line1 { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
@@ -767,7 +773,8 @@ let currentMainTab = 'schedule';
 let floorDate = new Date(); floorDate.setHours(0,0,0,0);
 let floorCrew = {}, floorPlan = null;
 let floorPlanRef = null, floorPlanCb = null, floorSubbedKey = null;
-let floorSchedOpen = false;
+let floorSchedOpen = true;
+let floorDragTaskId = null;
 let userRole = 'staff'; // 'admin' or 'staff'; default safe until role is loaded
 
 const FIREBASE_CONFIG = {
@@ -2384,7 +2391,7 @@ function renderFloor() {
     </div>
   </div>
 </div>` : '';
-    el.innerHTML = `${navBar}${schedPanel}<div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>${adminEmpty}`;
+    el.innerHTML = `${navBar}<div class="floor-main"><div class="floor-left">${schedPanel}</div><div class="floor-right"><div class="floor-empty">No floor plan yet for ${floorEsc(dateStr)}</div>${adminEmpty}</div></div>`;
     if (floorSchedOpen) floorPopulateSchedMini();
     return;
   }
@@ -2420,7 +2427,8 @@ function renderFloor() {
     const stepLabel = { blast:'Blast', prep:'Prep', coat:'Coat', take:'Take down', other:'Other' }[t.step] || (t.step || 'Other');
     const assigneeHtml = (t.assignees || []).map(a => `<span class="floor-assignee">${floorEsc(a)}</span>`).join('');
     const delBtn = isAdmin ? `<button class="floor-task-del" onclick="event.stopPropagation();floorDeleteTask(${JSON.stringify(t.id)})" title="Delete">✕</button>` : '';
-    return `<div class="floor-task${t.done ? ' done-task' : ''}" onclick="floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
+    const dragAttrs = isAdmin ? ` draggable="true" data-id=${JSON.stringify(t.id)} data-block="${t.block}" ondragstart="floorTaskDragStart(event)" ondragover="floorTaskDragOver(event)" ondrop="floorTaskDrop(event)" ondragend="floorTaskDragEnd(event)"` : '';
+    return `<div class="floor-task${t.done ? ' done-task' : ''}"${dragAttrs} onclick="floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
   <input type="checkbox" class="floor-task-check" ${t.done ? 'checked' : ''} onclick="event.stopPropagation();floorToggleDone(${JSON.stringify(t.id)},${!!t.done})">
   <div class="floor-task-body">
     <div class="floor-task-line1">
@@ -2449,7 +2457,7 @@ function renderFloor() {
     <div class="floor-block-sub">${prefix}${timeDisplay}</div>
     <div class="floor-progress">${done} / ${list.length} done</div>
   </div>
-  <div class="floor-tasks">
+  <div class="floor-tasks" ondragover="event.preventDefault()" ondrop="floorBlockDrop(event,'${blockKey}')">
     ${list.length ? list.map(taskRowHtml).join('') : '<div style="padding:12px;font-size:12px;color:var(--text3);">No tasks in this block</div>'}
   </div>
   ${addBtn}
@@ -2476,17 +2484,7 @@ function renderFloor() {
 </div>`;
   }).join('');
 
-  el.innerHTML = `${navBar}
-${schedPanel}
-${boothHtml}
-<div class="floor-blocks">
-  ${blockHtml('BY LUNCH', 'amTime', amTime, 'am', amTasks)}
-  ${blockHtml('BEFORE CLOSE', 'pmTime', pmTime, 'pm', pmTasks)}
-</div>
-${crewList.length ? `<div class="floor-crew-strip">
-  <div class="floor-crew-head">Who's on what right now</div>
-  <div class="floor-crew-rows">${crewRowsHtml}</div>
-</div>` : ''}`;
+  el.innerHTML = `${navBar}<div class="floor-main"><div class="floor-left">${schedPanel}</div><div class="floor-right">${boothHtml}<div class="floor-blocks">${blockHtml('BY LUNCH','amTime',amTime,'am',amTasks)}${blockHtml('BEFORE CLOSE','pmTime',pmTime,'pm',pmTasks)}</div>${crewList.length ? `<div class="floor-crew-strip"><div class="floor-crew-head">Who's on what right now</div><div class="floor-crew-rows">${crewRowsHtml}</div></div>` : ''}</div></div>`;
   if (floorSchedOpen) floorPopulateSchedMini();
 }
 
@@ -2509,6 +2507,40 @@ function floorDayJobs() {
 function floorToggleSched() {
   floorSchedOpen = !floorSchedOpen;
   renderFloor();
+}
+
+function floorTaskDragStart(e) { floorDragTaskId = e.currentTarget.dataset.id; e.dataTransfer.effectAllowed = 'move'; e.currentTarget.classList.add('floor-dragging'); }
+function floorTaskDragOver(e) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+function floorTaskDragEnd(e) { e.currentTarget.classList.remove('floor-dragging'); floorDragTaskId = null; }
+function floorTaskDrop(e) { e.preventDefault(); e.stopPropagation(); const tgt = e.currentTarget; const targetId = tgt.dataset.id; if (!floorDragTaskId || floorDragTaskId === targetId) return; const rect = tgt.getBoundingClientRect(); const after = (e.clientY - rect.top) > rect.height / 2; floorReorderTask(floorDragTaskId, targetId, after); }
+function floorBlockDrop(e, block) { e.preventDefault(); if (!floorDragTaskId) return; floorMoveTaskToEnd(floorDragTaskId, block); }
+
+function floorReorderTask(draggedId, targetId, after) {
+  if (!db) return;
+  const key = floorDateKey();
+  const tasks = (floorPlan && floorPlan.tasks) || {};
+  if (!tasks[targetId]) return;
+  const targetBlock = tasks[targetId].block;
+  let ids = Object.entries(tasks).filter(([id, t]) => t.block === targetBlock && id !== draggedId).sort((a, b) => (a[1].order ?? 999) - (b[1].order ?? 999)).map(([id]) => id);
+  const ti = ids.indexOf(targetId);
+  const at = after ? ti + 1 : ti;
+  ids.splice(at, 0, draggedId);
+  const updates = {};
+  ids.forEach((id, i) => { updates[id + '/order'] = i; });
+  updates[draggedId + '/block'] = targetBlock;
+  db.ref('floorPlans/' + key + '/tasks').update(updates);
+}
+
+function floorMoveTaskToEnd(draggedId, block) {
+  if (!db) return;
+  const key = floorDateKey();
+  const tasks = (floorPlan && floorPlan.tasks) || {};
+  let ids = Object.entries(tasks).filter(([id, t]) => t.block === block && id !== draggedId).sort((a, b) => (a[1].order ?? 999) - (b[1].order ?? 999)).map(([id]) => id);
+  ids.push(draggedId);
+  const updates = {};
+  ids.forEach((id, i) => { updates[id + '/order'] = i; });
+  updates[draggedId + '/block'] = block;
+  db.ref('floorPlans/' + key + '/tasks').update(updates);
 }
 
 function floorPopulateSchedMini() {
