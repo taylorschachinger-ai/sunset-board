@@ -284,6 +284,7 @@
   .floor-block-title { font-size: 13px; font-weight: 700; color: var(--text); }
   .floor-block-sub { font-size: 11px; color: var(--text3); margin-top: 2px; }
   .floor-progress { font-size: 11px; font-weight: 700; color: var(--teal); float: right; margin-top: -18px; }
+  .floor-coat-goal { font-size: 12px; font-weight: 700; color: var(--coat-text); margin-top: 2px; }
   .floor-tasks { padding: 8px; display: flex; flex-direction: column; gap: 4px; }
   .floor-task { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); cursor: pointer; user-select: none; transition: background 0.1s; }
   .floor-task:hover { background: #f5f5f3; }
@@ -2238,8 +2239,7 @@ function floorPrint() {
   const printRoot = document.getElementById('print-root');
   if (!fv || !printRoot) { window.print(); return; }
   const clone = fv.cloneNode(true);
-  clone.querySelectorAll('#floor-booth-wrap, .floor-booth, .floor-nav-btn, .floor-nav-today, .floor-print-btn, .floor-left, .floor-add-task-btn, .floor-start-btn, .floor-stop-btn, .floor-reset-btn, .floor-task-edit, .floor-task-del, .floor-in-progress, .floor-edit-btn-secondary, .floor-edit-form, .floor-crew-strip').forEach(el => el.remove());
-  clone.querySelectorAll('.floor-byperson').forEach(el => el.style.display = 'block');
+  clone.querySelectorAll('#floor-booth-wrap, .floor-booth, .floor-byperson, .floor-nav-btn, .floor-nav-today, .floor-print-btn, .floor-left, .floor-add-task-btn, .floor-start-btn, .floor-stop-btn, .floor-reset-btn, .floor-task-edit, .floor-task-del, .floor-in-progress, .floor-edit-btn-secondary, .floor-edit-form, .floor-crew-strip').forEach(el => el.remove());
   printRoot.innerHTML = clone.innerHTML;
   function cleanup() { printRoot.innerHTML = ''; window.removeEventListener('afterprint', onAP); }
   function onAP() { cleanup(); }
@@ -2519,6 +2519,8 @@ function renderFloor() {
   // ── Block ──
   function blockHtml(title, timeField, timeVal, blockKey, list) {
     const done = list.filter(t => t.done).length;
+    const coatTotal = list.filter(t => t.step === 'coat').length;
+    const coatDone = list.filter(t => t.step === 'coat' && t.done).length;
     const timeDisplay = isAdmin
       ? `<span class="floor-time-edit" onclick="floorEditTime('${timeField}','${floorEsc(timeVal)}')" title="Edit time">${floorEsc(timeVal)} ✎</span>`
       : floorEsc(timeVal);
@@ -2529,6 +2531,7 @@ function renderFloor() {
     <div class="floor-block-title">${floorEsc(title)}</div>
     <div class="floor-block-sub">${prefix}${timeDisplay}</div>
     <div class="floor-progress">${done} / ${list.length} done</div>
+    ${coatTotal ? `<div class="floor-coat-goal">🎯 Coat: ${coatDone} / ${coatTotal} rack${coatTotal === 1 ? '' : 's'}</div>` : ''}
   </div>
   <div class="floor-tasks" ondragover="event.preventDefault()" ondrop="floorBlockDrop(event,'${blockKey}')">
     ${list.length ? list.map(taskRowHtml).join('') : '<div style="padding:12px;font-size:12px;color:var(--text3);">No tasks in this block</div>'}
