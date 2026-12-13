@@ -272,6 +272,7 @@
   .floor-booth-title { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.07em; color: var(--teal); margin-bottom: 6px; }
   .floor-booth.down .floor-booth-title { color: #A32D2D; }
   .floor-booth-name { font-size: 20px; font-weight: 700; color: var(--text); }
+  .floor-booth-job { font-size: 14px; font-weight: 600; color: #444; margin-top: 2px; }
   .floor-booth-down-msg { font-size: 16px; font-weight: 700; color: #A32D2D; }
   .floor-chip { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 11px; font-weight: 600; }
   .floor-rack-chip { background: #EEE8FF; color: #4A2D9C; }
@@ -2241,15 +2242,10 @@ function ensureCrewSeed() {
 function floorShowBoothEditor() {
   const booth = (floorPlan && floorPlan.booth) || {};
   const crewList = Object.values(floorCrew).sort((a,b) => (a.order||99)-(b.order||99));
-  const coaters = crewList.filter(c => c.coat);
-  const coaterOpts = `<option value="">— nobody —</option>` +
-    coaters.map(c => `<option value="${floorEsc(c.name)}"${booth.coater===c.name?' selected':''}>${floorEsc(c.name)}</option>`).join('');
   const ownerOpts = crewList.map(c => `<option value="${floorEsc(c.name)}"${(booth.owner||'Tony')===c.name?' selected':''}>${floorEsc(c.name)}</option>`).join('');
   const wrap = document.getElementById('floor-booth-wrap');
   if (!wrap) return;
   wrap.innerHTML = `<div class="floor-edit-form">
-  <div class="floor-edit-row"><label class="floor-edit-label">Coater</label><select id="fbe-coater" class="floor-edit-input">${coaterOpts}</select></div>
-  <div class="floor-edit-row"><label class="floor-edit-label">Rack</label><input id="fbe-rack" class="floor-edit-input" type="text" value="${floorEsc(booth.rack||'')}"></div>
   <div class="floor-edit-row"><label class="floor-edit-label">On deck</label><input id="fbe-ondeck" class="floor-edit-input" type="text" value="${floorEsc(booth.onDeck||'')}"></div>
   <div class="floor-edit-row"><label class="floor-edit-label">Owner</label><select id="fbe-owner" class="floor-edit-input">${ownerOpts}</select></div>
   <div class="floor-edit-actions">
@@ -2261,11 +2257,9 @@ function floorShowBoothEditor() {
 
 function floorSaveBooth() {
   if (!db) return;
-  const coater = document.getElementById('fbe-coater').value.trim();
-  const rack = document.getElementById('fbe-rack').value.trim();
   const onDeck = document.getElementById('fbe-ondeck').value.trim();
   const owner = document.getElementById('fbe-owner').value.trim();
-  db.ref('floorPlans/' + floorDateKey() + '/booth').set({ coater, rack, onDeck, owner });
+  db.ref('floorPlans/' + floorDateKey() + '/booth').update({ onDeck, owner });
 }
 
 // ── Add task form ─────────────────────────────────────────────────────────────
@@ -2422,13 +2416,18 @@ function renderFloor() {
   const pmTasks = taskList.filter(t => t.block === 'pm');
 
   // ── Booth banner ──
-  const hasCoater = booth.coater && booth.coater.trim();
+  const activeCoat = taskList.find(t => t.step === 'coat' && t.started && !t.done) || null;
+  const hasCoater = !!activeCoat;
+  const activeCoater = hasCoater ? (activeCoat.assignees || [])[0] || '' : '';
+  const activeJob = hasCoater ? (activeCoat.customer || '') : '';
+  const activeRack = hasCoater ? (activeCoat.rack || '') : '';
   const boothReadHtml = `
   <div class="floor-booth-title">${hasCoater ? 'Coating now' : 'Booth status'}</div>
   ${hasCoater
-    ? `<div class="floor-booth-name">${floorEsc(booth.coater)}</div>`
+    ? `<div class="floor-booth-name">${floorEsc(activeCoater)}</div>
+       ${activeJob ? `<div class="floor-booth-job">${floorEsc(activeJob)}</div>` : ''}
+       ${activeRack ? `<div style="margin-top:6px;"><span class="floor-chip floor-rack-chip">${floorEsc(activeRack)}</span></div>` : ''}`
     : `<div class="floor-booth-down-msg">⚠ BOOTH DOWN — nobody coating</div>`}
-  ${booth.rack ? `<div style="margin-top:6px;"><span class="floor-chip floor-rack-chip">${floorEsc(booth.rack)}</span></div>` : ''}
   ${booth.onDeck ? `<div class="floor-ondeck">On deck — ready to coat: <strong>${floorEsc(booth.onDeck)}</strong></div>` : ''}
   ${booth.owner ? `<div class="floor-owner">Booth owner: ${floorEsc(booth.owner)}</div>` : ''}
   ${isAdmin ? `<button class="floor-edit-btn-secondary" style="margin-top:8px;" onclick="floorShowBoothEditor()">Edit</button>` : ''}`;
@@ -2500,7 +2499,7 @@ function renderFloor() {
           return `${lbl}${myTask.rack ? ' · ' + myTask.rack : ''}${myTask.customer ? ' · ' + myTask.customer : ''}`;
         })()
       : '—';
-    const isCoater = hasCoater && booth.coater === c.name;
+    const isCoater = hasCoater && (activeCoat.assignees || []).includes(c.name);
     return `<div class="floor-crew-row${isCoater ? ' coater' : ''}">
   <div class="floor-crew-name">${floorEsc(c.name || c.key)}</div>
   <div class="floor-crew-task">${floorEsc(taskDesc)}</div>
