@@ -2233,6 +2233,21 @@ function floorPrevDay() { floorDate.setDate(floorDate.getDate() - 1); floorRefre
 function floorNextDay() { floorDate.setDate(floorDate.getDate() + 1); floorRefresh(); }
 function floorToday() { floorDate = new Date(); floorDate.setHours(0,0,0,0); floorRefresh(); }
 
+function floorPrint() {
+  const fv = document.getElementById('floor-view');
+  const printRoot = document.getElementById('print-root');
+  if (!fv || !printRoot) { window.print(); return; }
+  const clone = fv.cloneNode(true);
+  clone.querySelectorAll('#floor-booth-wrap, .floor-booth, .floor-nav-btn, .floor-nav-today, .floor-print-btn, .floor-left, .floor-add-task-btn, .floor-start-btn, .floor-stop-btn, .floor-reset-btn, .floor-task-edit, .floor-task-del, .floor-in-progress, .floor-edit-btn-secondary, .floor-edit-form, .floor-crew-strip').forEach(el => el.remove());
+  clone.querySelectorAll('.floor-byperson').forEach(el => el.style.display = 'block');
+  printRoot.innerHTML = clone.innerHTML;
+  function cleanup() { printRoot.innerHTML = ''; window.removeEventListener('afterprint', onAP); }
+  function onAP() { cleanup(); }
+  window.addEventListener('afterprint', onAP);
+  setTimeout(cleanup, 60000);
+  window.print();
+}
+
 function setMainTab(tab) {
   currentMainTab = tab;
   const schedEls = [
@@ -2399,7 +2414,7 @@ function renderFloor() {
   <span class="floor-nav-label">${floorEsc(dateStr)}</span>
   <button class="floor-nav-btn" onclick="floorNextDay()">&#8250;</button>
   <button class="floor-nav-today" onclick="floorToday()">Today</button>
-  <button class="floor-print-btn" onclick="window.print()" title="Print this floor sheet">🖨 Print</button>
+  <button class="floor-print-btn" onclick="floorPrint()" title="Print this floor sheet">🖨 Print</button>
 </div>`;
 
   // ── schedule panel ──
