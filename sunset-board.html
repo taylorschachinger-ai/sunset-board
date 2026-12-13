@@ -319,6 +319,17 @@
   .floor-nav-label { font-size: 14px; font-weight: 700; color: var(--text); min-width: 110px; text-align: center; }
   .floor-nav-today { padding: 5px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: 12px; cursor: pointer; color: var(--text2); }
   .floor-nav-today:hover { border-color: var(--teal); color: var(--teal); }
+  .floor-print-btn { padding: 5px 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); font-size: 12px; cursor: pointer; color: var(--text2); }
+  .floor-print-btn:hover { border-color: var(--teal); color: var(--teal); }
+  .floor-byperson { display: none; }
+  .floor-bp-head { font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin: 14px 0 6px; }
+  .floor-bp-person { margin-bottom: 8px; break-inside: avoid; }
+  .floor-bp-name { font-weight: 700; font-size: 15px; }
+  .floor-bp-list { margin: 2px 0 0 0; padding-left: 18px; }
+  .floor-bp-item { font-size: 13px; margin: 1px 0; }
+  .floor-bp-item.done { text-decoration: line-through; color: #777; }
+  .floor-bp-blk { display: inline-block; min-width: 92px; font-weight: 600; }
+  .floor-bp-none { list-style: none; color: #777; font-size: 13px; }
   /* Admin controls */
   .floor-edit-form { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; margin-bottom: 8px; box-sizing: border-box; width: 100%; }
   .floor-edit-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; min-width: 0; }
@@ -378,6 +389,30 @@
     html, body { background: #fff !important; }
     body > *:not(#print-root) { display: none !important; }
     #print-root { display: block !important; background: #fff !important; }
+  }
+  @media print {
+    @page { margin: 0.5in; }
+    .header, .main-tab-bar, .parking-section, .board,
+    .floor-left, .floor-nav-btn, .floor-nav-today, .floor-print-btn,
+    .floor-add-task-btn, .floor-start-btn, .floor-stop-btn, .floor-reset-btn,
+    .floor-task-edit, .floor-task-del, .floor-in-progress,
+    .floor-edit-btn-secondary, .floor-edit-form { display: none !important; }
+
+    body, #app { background: #fff !important; }
+    #app { display: block !important; }
+    #floor-view { display: block !important; }
+    .floor-main { display: block !important; }
+    .floor-right { width: 100% !important; max-width: none !important; }
+    .floor-nav { margin-bottom: 10px !important; }
+    .floor-nav-label { font-size: 22px !important; min-width: 0 !important; text-align: left !important; }
+
+    * { color: #000 !important; box-shadow: none !important; }
+    .floor-booth, .floor-booth.down { border: 2px solid #000 !important; }
+    .floor-booth.down .floor-booth-title, .floor-booth-down-msg { color: #000 !important; }
+    .floor-task, .floor-crew-strip, .floor-crew-row { border-color: #000 !important; break-inside: avoid; }
+
+    .floor-byperson { display: block !important; }
+    .floor-crew-strip { display: none !important; }
   }
 </style>
 </head>
@@ -2364,6 +2399,7 @@ function renderFloor() {
   <span class="floor-nav-label">${floorEsc(dateStr)}</span>
   <button class="floor-nav-btn" onclick="floorNextDay()">&#8250;</button>
   <button class="floor-nav-today" onclick="floorToday()">Today</button>
+  <button class="floor-print-btn" onclick="window.print()" title="Print this floor sheet">🖨 Print</button>
 </div>`;
 
   // ── schedule panel ──
@@ -2506,7 +2542,21 @@ function renderFloor() {
 </div>`;
   }).join('');
 
-  el.innerHTML = `${navBar}<div class="floor-main"><div class="floor-left">${schedPanel}</div><div class="floor-right">${boothHtml}<div class="floor-blocks">${blockHtml('BY LUNCH','amTime',amTime,'am',amTasks)}${blockHtml('BEFORE CLOSE','pmTime',pmTime,'pm',pmTasks)}</div>${crewList.length ? `<div class="floor-crew-strip"><div class="floor-crew-head">Who's on what right now</div><div class="floor-crew-rows">${crewRowsHtml}</div></div>` : ''}</div></div>`;
+  const byPersonList = [...crewList].sort((a, b) => (a.name || a.key || '').localeCompare(b.name || b.key || ''));
+  const byPersonHtml = byPersonList.map(c => {
+    const mine = taskList.filter(t => (t.assignees || []).includes(c.name));
+    const items = mine.length
+      ? mine.map(t => {
+          const lbl = { blast:'Blast', prep:'Prep', coat:'Coat', take:'Take down', other:'Other' }[t.step] || (t.step || '');
+          const blk = t.block === 'am' ? 'By lunch' : 'Before close';
+          const desc = `${lbl}${t.rack ? ' · ' + t.rack : ''}${t.customer ? ' · ' + t.customer : ''}${t.color ? ' · ' + t.color : ''}`;
+          return `<li class="floor-bp-item${t.done ? ' done' : ''}"><span class="floor-bp-blk">${blk}</span> ${floorEsc(desc)}</li>`;
+        }).join('')
+      : `<li class="floor-bp-none">— no tasks assigned —</li>`;
+    return `<div class="floor-bp-person"><div class="floor-bp-name">${floorEsc(c.name || c.key)}</div><ul class="floor-bp-list">${items}</ul></div>`;
+  }).join('');
+
+  el.innerHTML = `${navBar}<div class="floor-main"><div class="floor-left">${schedPanel}</div><div class="floor-right">${boothHtml}<div class="floor-blocks">${blockHtml('BY LUNCH','amTime',amTime,'am',amTasks)}${blockHtml('BEFORE CLOSE','pmTime',pmTime,'pm',pmTasks)}</div>${crewList.length ? `<div class="floor-crew-strip"><div class="floor-crew-head">Who's on what right now</div><div class="floor-crew-rows">${crewRowsHtml}</div></div>` : ''}${crewList.length ? `<div class="floor-byperson"><div class="floor-bp-head">Assignments by person</div>${byPersonHtml}</div>` : ''}</div></div>`;
   if (floorSchedOpen) floorPopulateSchedMini();
   floorTick();
 }
