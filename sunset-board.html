@@ -873,7 +873,7 @@ function initApp() {
   document.getElementById('app').style.display = 'block';
   db = firebase.database();
   db.ref('.info/connected').on('value', snap => { document.getElementById('sync-dot').className = 'sync-dot ' + (snap.val() ? 'live' : 'error'); });
-  db.ref('jobs').on('value', snap => { jobs = snap.val() || {}; render(); renderParking(); renderPickup(); });
+  db.ref('jobs').on('value', snap => { jobs = snap.val() || {}; migrateJobPhotos(); render(); renderParking(); renderPickup(); });
   db.ref('slotCounts').on('value', snap => { slotCounts = snap.val() || {}; render(); });
   db.ref('crew').on('value', snap => { floorCrew = snap.val() || {}; ensureCrewSeed(); if (currentMainTab === 'floor') renderFloor(); });
   floorRefresh();
@@ -950,6 +950,21 @@ function powderBadge(job) {
   }
   if (job.powderStatus === 'need') return '<span class="powder-badge needed">Need powder</span>';
   return '';
+}
+
+function migrateJobPhotos() {
+  if (_photosMigrated || userRole !== 'admin') return;
+  const updates = {}; const writes = [];
+  Object.entries(jobs).forEach(([id, j]) => {
+    if (j && Array.isArray(j.photos)) {
+      if (j.photos.length) { writes.push(db.ref('jobPhotos/'+id).set(j.photos)); updates['jobs/'+id+'/photoCount'] = j.photos.length; }
+      updates['jobs/'+id+'/photos'] = null;
+    }
+  });
+  if (writes.length || Object.keys(updates).length) {
+    _photosMigrated = true;
+    Promise.all(writes).then(() => db.ref().update(updates)).catch(() => { _photosMigrated = false; });
+  }
 }
 
 function render() {
@@ -1152,10 +1167,11 @@ function makeCard(id, job, isParking) {
     ar.textContent = '📦 Arriving ' + fmtArrival(job.expectedArrival);
     card.appendChild(ar);
   }
-  if (job.photos && job.photos.length > 0) {
+  const _pc = (job.photoCount != null) ? job.photoCount : (job.photos ? job.photos.length : 0);
+  if (_pc > 0) {
     const ph = document.createElement('div');
     ph.className = 'card-has-photo';
-    ph.textContent = '📷 ' + job.photos.length + ' photo' + (job.photos.length > 1 ? 's' : '');
+    ph.textContent = '📷 ' + _pc + ' photo' + (_pc > 1 ? 's' : '');
     card.appendChild(ph);
   }
 
@@ -1291,7 +1307,8 @@ function openModal(day, proc, slot, id) {
     document.getElementById('f-expected-arrival').value = j.expectedArrival||'';
     document.getElementById('f-pickup').value = j.pickup||'';
     document.getElementById('f-follow-up').checked = !!j.followUp;
-    loadPhotoPreview(j.photos||[]);
+    loadPhotoPreview([]);
+    if (editingId) db.ref('jobPhotos/'+editingId).once('value').then(s => loadPhotoPreview(s.val() || []));
   } else {
     document.getElementById('f-customer').value = '';
     document.getElementById('f-phone').value = '';
@@ -1406,12 +1423,22 @@ function saveJob() {
     powderEta: document.getElementById('f-powder-ordered').checked ? document.getElementById('f-powder-eta').value : '',
     expectedArrival: document.getElementById('f-expected-arrival').value || '',
     pickup: document.getElementById('f-pickup').value || '',
-    photos: currentPhotos.slice(),
     followUp: document.getElementById('f-follow-up').checked,
     statusUpdatedAt: Date.now()
   };
-  if (editingId) db.ref('jobs/'+editingId).update(job);
-  else db.ref('jobs').push(job);
+  let savedId = editingId;
+  if (editingId) { db.ref('jobs/'+editingId).update(job); }
+  else { savedId = db.ref('jobs').push(job).key; }
+  if (photosDirty || !editingId) {
+    if (currentPhotos.length) {
+      db.ref('jobPhotos/'+savedId).set(currentPhotos.slice());
+      db.ref('jobs/'+savedId+'/photoCount').set(currentPhotos.length);
+    } else {
+      db.ref('jobPhotos/'+savedId).remove();
+      db.ref('jobs/'+savedId+'/photoCount').set(0);
+    }
+  }
+  photosDirty = false;
   closeModal();
 }
 
@@ -1691,7 +1718,7 @@ function printJobTicket() {
     const idx = sameProc.findIndex(([id]) => id === editingId);
     if (idx >= 0) posNum = idx + 1;
   }
-  printHtmlDoc(buildTicketBodyHtml(editingId, j, posNum));
+  db.ref('jobPhotos/'+editingId).once('value').then(s => { j.photos = s.val() || []; printHtmlDoc(buildTicketBodyHtml(editingId, j, posNum)); });
 }
 
 async function printDayTickets(di) {
@@ -1703,6 +1730,7 @@ async function printDayTickets(di) {
       return pa !== pb ? pa - pb : (a.slot || 0) - (b.slot || 0);
     });
   if (!dayJobs.length) return;
+  await Promise.all(dayJobs.map(async ([id, j]) => { try { const s = await db.ref('jobPhotos/'+id).once('value'); j.photos = s.val() || []; } catch(e){} }));
   const procCounters = {};
   const bodies = dayJobs.map(([id, j], i) => {
     procCounters[j.process] = (procCounters[j.process] || 0) + 1;
@@ -1730,6 +1758,8 @@ async function printDayTickets(di) {
 function deleteJob() { if(editingId&&confirm('Delete this job?')){ db.ref('jobs/'+editingId).remove(); closeModal(); } }
 
 let currentPhotos = [];
+let photosDirty = false;
+let _photosMigrated = false;
 let photoAddOnly = false;
 
 function fmtPickup(val) {
@@ -1746,6 +1776,7 @@ function fmtArrival(val) {
 
 function loadPhotoPreview(photos) {
   currentPhotos = photos.slice();
+  photosDirty = false;
   renderPhotoPreview();
 }
 
@@ -1763,7 +1794,7 @@ function renderPhotoPreview() {
       const rm = document.createElement('button');
       rm.className = 'photo-remove';
       rm.textContent = '✕';
-      rm.onclick = (e) => { e.stopPropagation(); currentPhotos.splice(i,1); renderPhotoPreview(); };
+      rm.onclick = (e) => { e.stopPropagation(); currentPhotos.splice(i,1); photosDirty = true; renderPhotoPreview(); };
       w.appendChild(rm);
     }
     w.appendChild(img);
@@ -1788,9 +1819,11 @@ function handlePhotoUpload(e) {
         canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
         const compressed = canvas.toDataURL('image/jpeg', 0.7);
         currentPhotos.push(compressed);
+        photosDirty = true;
         renderPhotoPreview();
         if (photoAddOnly && editingId) {
-          db.ref('jobs/' + editingId + '/photos').set(currentPhotos.slice());
+          db.ref('jobPhotos/' + editingId).set(currentPhotos.slice());
+          db.ref('jobs/' + editingId + '/photoCount').set(currentPhotos.length);
         }
       };
       img.src = ev.target.result;
